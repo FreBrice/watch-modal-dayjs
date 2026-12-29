@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reloj con Zonas Horarias</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/micromodal/0.4.10/micromodal.min.css"
+    />
+    <style>
+      :root {
+        --primary-color: #4a6cf7;
+        --text-color: #333;
+        --bg-color: #f8f9fa;
+      }
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+      }
+      .clock-container {
+        text-align: center;
+        padding: 2rem;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        max-width: 90%;
+        width: 450px;
+      }
+      #time {
+        font-size: 4rem;
+        font-weight: 700;
+        letter-spacing: 2px;
+        margin: 0.5rem 0;
+        color: var(--primary-color);
+        line-height: 1.2;
+      }
+      #date {
+        font-size: 1.2rem;
+        color: #666;
+        margin-bottom: 0.5rem;
+      }
+      #timezone-label {
+        font-size: 0.95rem;
+        color: #888;
+        background: #f0f0f0;
+        display: inline-block;
+        padding: 0.3rem 1rem;
+        border-radius: 20px;
+        margin-bottom: 1.5rem;
+      }
+      .btn {
+        background-color: var(--primary-color);
+        color: white;
+        border: none;
+        padding: 0.75rem 1.5rem;
+        font-size: 1rem;
+        font-weight: 500;
+        border-radius: 8px;
+        cursor: pointer;
+        transition:
+          background-color 0.2s,
+          transform 0.1s;
+      }
+      .btn:hover {
+        background-color: #3a5ce0;
+      }
+      .btn:active {
+        transform: scale(0.98);
+      }
+      .modal__container {
+        max-width: 400px;
+        width: 90%;
+        border-radius: 12px;
+        padding: 1.5rem;
+      }
+      .modal__header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 0.75rem;
+      }
+      .modal__title {
+        font-size: 1.25rem;
+        margin: 0;
+        color: var(--text-color);
+      }
+      .modal__close {
+        background: none;
+        border: none;
+        font-size: 1.5rem;
+        cursor: pointer;
+        color: #999;
+        line-height: 1;
+        padding: 0 0.25rem;
+      }
+      .modal__close:hover {
+        color: #333;
+      }
+      #timezone-select {
+        width: 100%;
+        padding: 0.75rem;
+        font-size: 1rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        margin-bottom: 1.5rem;
+        background-color: white;
+        cursor: pointer;
+      }
+      .modal__footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.75rem;
+      }
+      .btn-secondary {
+        background-color: #e9ecef;
+        color: #333;
+      }
+      .btn-secondary:hover {
+        background-color: #dde2e6;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="clock-container">
+      <div id="date"></div>
+      <div id="time">--:--:--</div>
+      <div id="timezone-label">Zona horaria: Detectando...</div>
+      <button class="btn" data-micromodal-trigger="modal-timezone">
+        Cambiar zona horaria
+      </button>
+    </main>
+
+    <div id="modal-timezone" aria-hidden="true">
+      <div tabindex="-1" data-micromodal-close>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-timezone-title"
+          class="modal__container"
+        >
+          <header class="modal__header">
+            <h2 id="modal-timezone-title" class="modal__title">
+              Seleccionar zona horaria
+            </h2>
+            <button
+              class="modal__close"
+              aria-label="Cerrar modal"
+              data-micromodal-close
+            >
+              &times;
+            </button>
+          </header>
+          <div id="modal-timezone-content">
+            <select id="timezone-select">
+              <option value="">Cargando zonas horarias...</option>
+            </select>
+          </div>
+          <footer class="modal__footer">
+            <button class="btn btn-secondary" data-micromodal-close>
+              Cancelar
+            </button>
+            <button class="btn" id="confirm-timezone">Confirmar</button>
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1/plugin/utc.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dayjs@1/plugin/timezone.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/micromodal/0.4.10/micromodal.min.js"></script>
+
+    <script>
+      (function () {
+        dayjs.extend(window.dayjs_plugin_utc);
+        dayjs.extend(window.dayjs_plugin_timezone);
+
+        const timeEl = document.getElementById("time");
+        const dateEl = document.getElementById("date");
+        const timezoneLabelEl = document.getElementById("timezone-label");
+        const timezoneSelect = document.getElementById("timezone-select");
+        const confirmBtn = document.getElementById("confirm-timezone");
+
+        let currentTimezone = dayjs.tz.guess();
+        let intervalId = null;
+
+        function getTimezoneList() {
+          try {
+            const allZones = Intl.supportedValuesOf("timeZone");
+            const popularZones = [
+              "UTC",
+              "Europe/Madrid",
+              "Europe/London",
+              "Europe/Paris",
+              "Europe/Berlin",
+              "America/New_York",
+              "America/Chicago",
+              "America/Denver",
+              "America/Los_Angeles",
+              "America/Mexico_City",
+              "America/Bogota",
+              "America/Lima",
+              "America/Santiago",
+              "America/Sao_Paulo",
+              "America/Argentina/Buenos_Aires",
+              "Asia/Tokyo",
+              "Asia/Shanghai",
+              "Asia/Hong_Kong",
+              "Asia/Singapore",
+              "Asia/Kolkata",
+              "Asia/Dubai",
+              "Asia/Seoul",
+              "Asia/Bangkok",
+              "Australia/Sydney",
+              "Pacific/Auckland",
+              "Africa/Cairo",
+              "Africa/Johannesburg",
+            ];
+            const combined = [...new Set([...popularZones, ...allZones])];
+            return combined.sort();
+          } catch (e) {
+            return [
+              "UTC",
+              "Europe/Madrid",
+              "Europe/London",
+              "America/New_York",
+              "America/Los_Angeles",
+              "Asia/Tokyo",
+              "Asia/Shanghai",
+              "Australia/Sydney",
+            ];
+          }
+        }
+
+        function populateTimezoneSelect() {
+          const zones = getTimezoneList();
+          timezoneSelect.innerHTML = "";
+          zones.forEach((zone) => {
+            const option = document.createElement("option");
+            option.value = zone;
+            option.textContent = zone.replace(/_/g, " ");
+            timezoneSelect.appendChild(option);
+          });
+          if (zones.includes(currentTimezone)) {
+            timezoneSelect.value = currentTimezone;
+          }
+        }
+
+        function updateClock() {
+          const now = dayjs().tz(currentTimezone);
+          const timeString = now.format("HH:mm:ss");
+          const dateString = now.format("dddd, D [de] MMMM [de] YYYY");
+
+          timeEl.textContent = timeString;
+          dateEl.textContent = dateString;
+          timezoneLabelEl.textContent = `Zona horaria: ${currentTimezone.replace(/_/g, " ")}`;
+        }
+
+        function startClock() {
+          updateClock();
+          if (intervalId) clearInterval(intervalId);
+          intervalId = setInterval(updateClock, 1000);
+        }
+
+        function init() {
+          populateTimezoneSelect();
+          startClock();
+
+          MicroModal.init({
+            onShow: () => {
+              if (
+                [...timezoneSelect.options].some(
+                  (opt) => opt.value === currentTimezone,
+                )
+              ) {
+                timezoneSelect.value = currentTimezone;
+              }
+            },
+          });
+
+          confirmBtn.addEventListener("click", () => {
+            const selectedZone = timezoneSelect.value;
+            if (selectedZone) {
+              currentTimezone = selectedZone;
+              updateClock();
+              MicroModal.close("modal-timezone");
+            }
+          });
+        }
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", init);
+        } else {
+          init();
+        }
+      })();
+    </script>
+  </body>
+</html>
